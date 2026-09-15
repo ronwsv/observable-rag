@@ -73,6 +73,8 @@ pip install -e ".[langchain]"
 pip install -e ".[bedrock]"
 # Google Gemini (LLM + embeddings), the MCP server, and the LangGraph orchestrator:
 pip install -e ".[gemini]"  ".[mcp]"  ".[langgraph]"
+# Run it serverless on AWS Lambda:
+pip install -e ".[serverless]"
 
 # 2. Configure (optional — sensible defaults ship in .env.example)
 cp .env.example .env
@@ -238,6 +240,10 @@ also pull the prebuilt image:
 docker run -p 8000:8000 ghcr.io/ronwsv/observable-rag:latest
 ```
 
+**Serverless (AWS Lambda + API Gateway):** the same FastAPI app also runs fully serverless,
+adapted with Mangum and deployed as infrastructure-as-code with AWS SAM (CloudFormation) —
+see [`deploy/`](deploy/README.md).
+
 ## Project structure
 
 ```
@@ -256,6 +262,7 @@ src/gaprag/
   cli.py            # ingest / ask / serve / eval / mcp
   mcp_server.py     # exposes the RAG service as MCP tools
   providers/        # pluggable embedding & LLM backends
+deploy/             # AWS Lambda handler + SAM (CloudFormation) template
 evals/              # dataset + harness + reports
 tests/              # offline test suite
 data/corpus/        # sample AI/LLM-engineering docs

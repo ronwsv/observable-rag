@@ -42,6 +42,8 @@ gemini = ["google-genai>=0.8"]
 mcp = ["mcp>=1.2"]
 # Orchestrate the agentic flow as a LangGraph state machine.
 langgraph = ["langgraph>=0.2"]
+# Run the FastAPI app on AWS Lambda + API Gateway (see deploy/).
+serverless = ["mangum>=0.17"]
 dev = ["pytest>=8.0", "pytest-asyncio>=0.23", "ruff>=0.4"]
 
 [project.scripts]

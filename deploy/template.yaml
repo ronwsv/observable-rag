@@ -1,0 +1,41 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Observable RAG on AWS Lambda behind an API Gateway HTTP API.
+  Infrastructure as code with AWS SAM (compiles to CloudFormation).
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 30
+    MemorySize: 1024
+
+Resources:
+  ObservableRagFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      # The package (observable-rag) and Mangum are installed from requirements.txt
+      # at build time; lambda_handler.handler wraps the FastAPI app.
+      CodeUri: ./
+      Handler: lambda_handler.handler
+      Environment:
+        Variables:
+          # Keyless defaults so it boots on first deploy; swap to real providers
+          # and inject secrets via Lambda env vars or AWS Secrets Manager.
+          GAPRAG_EMBEDDING_PROVIDER: hash
+          GAPRAG_LLM_PROVIDER: mock
+          GAPRAG_JSON_LOGS: "1"
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            Path: /{proxy+}
+            Method: ANY
+
+Outputs:
+  ApiUrl:
+    Description: Base URL of the deployed HTTP API
+    Value: !Sub "https://${ServerlessHttpApi}.execute-api.${AWS::Region}.amazonaws.com"
+  FunctionName:
+    Description: Lambda function name
+    Value: !Ref ObservableRagFunction

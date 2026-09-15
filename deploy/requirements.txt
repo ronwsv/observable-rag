@@ -1,0 +1,5 @@
+# SAM installs these into the Lambda package at build time.
+# ".." installs the observable-rag project (and its dependencies) from the parent
+# directory; Mangum adapts the FastAPI ASGI app to Lambda + API Gateway.
+..
+mangum>=0.17
