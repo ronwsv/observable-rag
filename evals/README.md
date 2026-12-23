@@ -34,8 +34,44 @@ context. This is the direct measure of hallucination.
 GAPRAG_EVAL_GENERATION=1 GAPRAG_LLM_PROVIDER=ollama python evals/run_eval.py
 ```
 
+## Adversarial set
+
+[`dataset.jsonl`](dataset.jsonl) is authored alongside the corpus, so its questions
+share vocabulary with it and even the lexical baseline scores highly.
+[`adversarial.jsonl`](adversarial.jsonl) asks the *same facts* in paraphrased,
+jargon-free, scenario-style language ("the randomness dial" for temperature, "the
+fetched shortlist" for top-k), so keyword overlap with the source is low on purpose.
+
+Point the harness at it with `GAPRAG_EVAL_DATASET` (reports are written under the
+dataset's own stem, e.g. `reports/adversarial.{json,md}`, so the main `latest` report
+is not clobbered):
+
+```bash
+GAPRAG_EMBEDDING_PROVIDER=hash                  GAPRAG_HYBRID_SEARCH=0 GAPRAG_EVAL_DATASET=adversarial.jsonl python evals/run_eval.py
+GAPRAG_EMBEDDING_PROVIDER=sentence_transformers GAPRAG_HYBRID_SEARCH=0 GAPRAG_EVAL_DATASET=adversarial.jsonl python evals/run_eval.py
+```
+
+Latest run (`k=4`, 17 paraphrased questions):
+
+| Config | hit_rate@4 | MRR@4 | precision@4 |
+|---|---|---|---|
+| `hash` (lexical), dense only — easy set | 1.000 | 0.956 | 0.500 |
+| `hash` (lexical), dense only — **adversarial** | 0.941 | 0.750 | 0.382 |
+| `sentence_transformers`, dense only — **adversarial** | 0.882 | 0.755 | 0.485 |
+| `hash` + hybrid (BM25, RRF) — **adversarial** | 1.000 | 0.926 | 0.441 |
+| `sentence_transformers` + hybrid — **adversarial** | 1.000 | 0.902 | 0.456 |
+
+**What this teaches** (and it is not the tidy "semantic wins" story): paraphrasing
+degrades *both* backends — MRR drops from ~0.96 to ~0.75 dense-only — and on a tiny,
+jargon-dense corpus a *small* semantic model does **not** reliably beat the lexical
+baseline on hit rate (it trades a little recall for better precision). What actually
+recovers recall is **fusing dense + lexical signals** (hybrid search, BM25 + RRF),
+which pushes hit_rate back to 1.000 for both. The honest lesson: measure on hard,
+out-of-vocabulary questions, and reach for hybrid before reaching for a bigger model.
+
 ## Extending the set
 
-Add rows to `dataset.jsonl`. Keep it in version control so results are comparable
-over time, and re-run on every change to chunking, the embedding model, top-k, or
-the prompt — treat a drop in hit rate or faithfulness as a regression.
+Add rows to `dataset.jsonl` (or `adversarial.jsonl`). Keep them in version control so
+results are comparable over time, and re-run on every change to chunking, the
+embedding model, top-k, or the prompt — treat a drop in hit rate or faithfulness as a
+regression.
