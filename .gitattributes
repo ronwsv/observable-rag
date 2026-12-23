@@ -6,3 +6,4 @@
 *.faiss binary
 *.png binary
 *.jpg binary
+graphify-out/graph.json merge=graphify

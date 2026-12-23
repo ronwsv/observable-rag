@@ -31,3 +31,11 @@ evals/reports/*.md
 Thumbs.db
 .idea/
 .vscode/
+
+# graphify: keep the graph, not the local cache / interpreter paths
+graphify-out/cache/
+graphify-out/.graphify_*
+graphify-out/20*/
+
+# Personal reference docs (not project code)
+padrao-arquitetura-ia*.md
