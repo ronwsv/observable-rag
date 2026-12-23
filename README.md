@@ -4,7 +4,7 @@
 Provider-agnostic (Ollama / OpenAI / Anthropic), built on FastAPI + embeddings + FAISS,
 with a real evaluation harness, per-request observability, and an agentic query router.
 
-[![CI](https://github.com/ronwsv/observable-rag/actions/workflows/ci.yml/badge.svg)](https://github.com/ronwsv/observable-rag/actions/workflows/ci.yml)
+[![CI](https://github.com/ron-williamsz/observable-rag/actions/workflows/ci.yml/badge.svg)](https://github.com/ron-williamsz/observable-rag/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
@@ -44,17 +44,21 @@ flowchart LR
         EM1 --> IDX[(FAISS\nIndexFlatIP)]
     end
 
-    subgraph Online["Query (online)"]
-        Q[User query] --> R{Router\nretrieve or direct?}
-        R -- direct --> LLM[LLM provider]
-        R -- retrieve --> EM2[Embed query]
-        EM2 --> IDX
-        IDX --> CTX[Top-k chunks + scores]
+    subgraph Online["Query (online) — LangGraph orchestrator"]
+        Q[User query + session] --> IG{Input guard}
+        IG -- blocked --> A
+        IG --> R{Router\nretrieve or direct?}
+        R -- direct --> LLM[LLM provider\nretry · fallback]
+        R -- retrieve --> HY[Hybrid search\ndense + BM25 · RRF]
+        HY --> IDX
+        IDX --> CTX[Top-k chunks\n+ optional re-rank]
         CTX --> LLM
-        LLM --> A[Answer + citations]
+        LLM --> OG{Output guard\ncitations valid?}
+        OG --> A[Answer + citations]
     end
 
-    A --> TR[[Trace: route, latency,\ntokens, cost]]
+    A --> TR[[Trace: route, latency,\ntokens, cost, guardrails]]
+    A --> MEM[(Conversation\nrepository)]
     IDX -.->|reproducible| C
 ```
 
@@ -71,8 +75,8 @@ pip install -e ".[openai]"  ".[anthropic]"
 pip install -e ".[langchain]"
 # AWS Bedrock (Converse API + Titan embeddings):
 pip install -e ".[bedrock]"
-# Google Gemini (LLM + embeddings), the MCP server, and the LangGraph orchestrator:
-pip install -e ".[gemini]"  ".[mcp]"  ".[langgraph]"
+# Google Gemini (LLM + embeddings) and the MCP server:
+pip install -e ".[gemini]"  ".[mcp]"
 # Run it serverless on AWS Lambda:
 pip install -e ".[serverless]"
 
@@ -122,8 +126,10 @@ RAG is two systems, so it is measured in two places. See [`evals/`](evals/README
 
 | Embedding backend | hit_rate@4 | MRR@4 | precision@4 |
 |---|---|---|---|
-| `hash` (lexical baseline) | **1.000** | **0.956** | 0.500 |
-| `sentence_transformers` | run locally — `GAPRAG_EMBEDDING_PROVIDER=sentence_transformers python evals/run_eval.py` |
+| `hash` (lexical baseline), dense only | 1.000 | 0.956 | 0.500 |
+| `hash` + hybrid (BM25, RRF) — CI default | 1.000 | 0.971 | 0.529 |
+| `sentence_transformers` (bge-small), dense only | 1.000 | 0.971 | 0.603 |
+| `sentence_transformers` + cross-encoder re-rank | 1.000 | **1.000** | 0.603 |
 
 > **Honest note:** the evaluation questions are authored alongside the corpus, so they share
 > vocabulary with it and the lexical baseline already scores highly. The point of this module
@@ -143,15 +149,32 @@ Every request emits one structured JSON line (and forwards to Langfuse if config
 
 ```json
 {"event": "rag_request", "query": "What is MRR and what does it reward?",
- "request_id": "c166e42932a3", "route": "retrieve",
+ "request_id": "c166e42932a3", "session_id": "9f1c…", "route": "retrieve",
+ "route_reason": "factual question", "prompt_version": "3b7e91d2",
  "retrieved_ids": ["evaluating-rag-systems.md#4", "embeddings-and-vector-search.md#3"],
- "retrieval_ms": 0.64, "generation_ms": 0.41,
- "prompt_tokens": 559, "completion_tokens": 52, "total_tokens": 611,
- "model": "mock", "embedding_model": "hash-bow", "cost_usd": 0.0, "total_ms": 1.05}
+ "router_ms": 0.2, "retrieval_ms": 0.64, "generation_ms": 0.41,
+ "prompt_tokens": 612, "completion_tokens": 61, "total_tokens": 673,
+ "model": "mock", "embedding_model": "hash-bow", "guardrails": [],
+ "answer": "MRR rewards ranking the first relevant chunk high [evaluating-rag-systems.md#4].",
+ "cost_usd": 0.0, "total_ms": 1.25}
 ```
 
-The same trace is returned in the `/chat` response body, so a caller can see exactly how each
-answer was produced.
+The trace carries everything needed to reconstruct *why* an answer was given: the route and
+its reason, what was retrieved, the prompt version, guardrail flags, and every LLM call's
+tokens (router included) priced at that call's own model. The same trace is returned in the
+`/chat` response body.
+
+## Guardrails & resilience
+
+- **Input guard** — oversized queries and common prompt-injection phrasings are blocked
+  before any model is called (`route: "blocked"`, zero tokens).
+- **Output guard** — an answer that cites a chunk id that was not retrieved is replaced with
+  a refusal; an uncited answer is flagged (`no_citation`) in the trace.
+- **Resilient LLM calls** — every provider is wrapped in a decorator: retry with backoff
+  (`GAPRAG_LLM_RETRIES`), then a fallback model (`GAPRAG_LLM_FALLBACK_MODEL`), then a canned
+  "unavailable" answer. A provider outage degrades the answer, never the API.
+- **Model routing** — `GAPRAG_LLM_SMALL_MODEL` sends the router and small talk to a cheaper
+  model; grounded answers keep the main one.
 
 ## Agentic routing
 
@@ -163,13 +186,25 @@ Before retrieving, an LLM router picks a "tool":
 The model must reply with strict JSON; if parsing fails for any reason, the router falls back
 to a deterministic heuristic, so the pipeline never breaks on a bad model response.
 
-The same flow is also available as an explicit **LangGraph** state machine (`route` node →
-conditional edge → `retrieve`/`generate`), reusing the same components — a drop-in
-orchestrator, not a rewrite. Needs the `[langgraph]` extra:
+## Orchestration (LangGraph) and conversations
 
-```bash
-gaprag ask --graph "What is RAG and when should I use it?"
+The orchestrator is the core of the application, not the LLM: a **LangGraph** state machine
+([`graph.py`](src/gaprag/graph.py)) controls the flow, and the model only reasons where a node
+asks it to.
+
 ```
+START → input_guard ─(blocked)─────────────────────────────→ END
+             └─→ route ─(direct)───────────→ generate ──────→ END
+                    └─(retrieve)→ retrieve → generate → output_guard → END
+```
+
+`RAGPipeline` is the facade over the graph (`answer()` / `stream()`). Pass a `session_id` to
+`/chat` (one is generated and returned if omitted) to continue a conversation: prior turns
+come from a `ConversationRepository` (in-memory today; Redis-backed is a drop-in swap).
+
+`POST /chat/stream` returns **Server-Sent Events** — one event per graph node as it finishes
+(`input_guard`, `route`, `retrieve`, `generate`, `output_guard`), then `done` with the full
+response. Events are node-level; token-level streaming is a later step.
 
 ## Retrieval backends: native vs LangChain
 
@@ -237,7 +272,7 @@ CI/CD publishes the image to GHCR on every push to `main` (and on `v*` tags), so
 also pull the prebuilt image:
 
 ```bash
-docker run -p 8000:8000 ghcr.io/ronwsv/observable-rag:latest
+docker run -p 8000:8000 ghcr.io/ron-williamsz/observable-rag:latest
 ```
 
 **Serverless (AWS Lambda + API Gateway):** the same FastAPI app also runs fully serverless,
@@ -252,11 +287,14 @@ src/gaprag/
   chunking.py       # structure-aware markdown chunking
   store.py          # FAISS (+ NumPy fallback) vector store
   ingest.py         # corpus -> chunks -> embeddings -> index
-  retriever.py      # embed query -> search (native FAISS)
+  retriever.py      # dense / hybrid (BM25 + RRF) search, optional cross-encoder re-rank
   langchain_retriever.py  # optional LangChain FAISS backend (same interface)
   router.py         # agentic retrieve/direct decision
-  rag.py            # orchestration + request tracing
-  graph.py          # same flow as a LangGraph state machine
+  graph.py          # LangGraph orchestrator — the core of the flow
+  rag.py            # facade over the graph: answer / stream, history, trace emit
+  prompts.py        # every prompt + its content-hash version
+  guardrails.py     # input (injection, size) and output (citation) checks
+  memory.py         # ConversationRepository (in-memory; Redis-ready)
   observability.py  # structured traces, cost estimation
   api.py            # FastAPI service
   cli.py            # ingest / ask / serve / eval / mcp

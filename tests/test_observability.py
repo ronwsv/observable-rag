@@ -19,9 +19,9 @@ def test_gemini_model_id_resolves_to_price():
     assert estimate_cost_usd("gemini-2.0-flash", 1_000_000, 0) == 0.10
 
 
-def test_trace_finalize_computes_cost():
-    trace = RequestTrace(
-        query="q", model="gpt-4o-mini", prompt_tokens=1_000_000, completion_tokens=0
-    )
-    trace.finalize()
-    assert trace.cost_usd == 0.15
+def test_trace_prices_each_call_at_its_own_model():
+    trace = RequestTrace(query="q")
+    trace.record("gpt-4o-mini", 1_000_000, 0)  # e.g. a router on a small model
+    trace.record("gpt-4o", 1_000_000, 0)  # generation on a bigger one
+    assert trace.cost_usd == 2.65
+    assert trace.total_tokens == 2_000_000

@@ -8,10 +8,11 @@ from __future__ import annotations
 
 import json
 import re
+import time
 
 import httpx
 
-from ..observability import approx_tokens
+from ..observability import approx_tokens, logger
 from .base import LLMResult
 
 _SMALLTALK = re.compile(r"^\s*(hi|hello|hey|thanks|thank you|bye|good (morning|evening))\b", re.I)
@@ -100,13 +101,14 @@ class OpenAILLM:
 
     name = "openai"
 
-    def __init__(self, model: str = "gpt-4o-mini") -> None:
+    def __init__(self, model: str = "gpt-4o-mini", timeout: float = 60.0) -> None:
         try:
             from openai import OpenAI
         except ImportError as exc:  # pragma: no cover - optional dependency
             raise ImportError('OpenAI SDK missing. Install: pip install -e ".[openai]"') from exc
         self.model = model
-        self._client = OpenAI()
+        # Retries are owned by ResilientLLM, not stacked inside the SDK.
+        self._client = OpenAI(timeout=timeout, max_retries=0)
 
     def complete(self, system: str, user: str, temperature: float = 0.0) -> LLMResult:
         resp = self._client.chat.completions.create(
@@ -128,7 +130,7 @@ class AnthropicLLM:
 
     name = "anthropic"
 
-    def __init__(self, model: str = "claude-3-5-haiku-20241022") -> None:
+    def __init__(self, model: str = "claude-3-5-haiku-20241022", timeout: float = 60.0) -> None:
         try:
             from anthropic import Anthropic
         except ImportError as exc:  # pragma: no cover - optional dependency
@@ -136,7 +138,7 @@ class AnthropicLLM:
                 'Anthropic SDK missing. Install: pip install -e ".[anthropic]"'
             ) from exc
         self.model = model
-        self._client = Anthropic()
+        self._client = Anthropic(timeout=timeout, max_retries=0)
 
     def complete(self, system: str, user: str, temperature: float = 0.0) -> LLMResult:
         resp = self._client.messages.create(
@@ -169,13 +171,16 @@ class BedrockLLM:
         self,
         model: str = "us.anthropic.claude-3-5-haiku-20241022-v1:0",
         region: str = "us-east-1",
+        timeout: float = 60.0,
     ) -> None:
         try:
             import boto3
+            from botocore.config import Config
         except ImportError as exc:  # pragma: no cover - optional dependency
             raise ImportError('boto3 missing. Install: pip install -e ".[bedrock]"') from exc
         self.model = model
-        self._client = boto3.client("bedrock-runtime", region_name=region)
+        config = Config(read_timeout=timeout, retries={"total_max_attempts": 1})
+        self._client = boto3.client("bedrock-runtime", region_name=region, config=config)
 
     def complete(self, system: str, user: str, temperature: float = 0.0) -> LLMResult:
         resp = self._client.converse(
@@ -203,19 +208,22 @@ class GeminiLLM:
 
     name = "gemini"
 
-    def __init__(self, model: str = "gemini-2.0-flash") -> None:
+    def __init__(self, model: str = "gemini-2.0-flash", timeout: float = 60.0) -> None:
         try:
             from google import genai  # noqa: F401
         except ImportError as exc:  # pragma: no cover - optional dependency
             raise ImportError('google-genai missing. Install: pip install -e ".[gemini]"') from exc
         self.model = model
+        self.timeout = timeout
         self._client = None
 
     def _client_or_create(self):
         if self._client is None:
             from google import genai
+            from google.genai import types
 
-            self._client = genai.Client()
+            http = types.HttpOptions(timeout=int(self.timeout * 1000))  # milliseconds
+            self._client = genai.Client(http_options=http)
         return self._client
 
     def complete(self, system: str, user: str, temperature: float = 0.0) -> LLMResult:
@@ -252,11 +260,43 @@ def build_llm_provider(
     if provider == "ollama":
         return OllamaLLM(model=model, base_url=ollama_base_url, timeout=timeout)
     if provider == "openai":
-        return OpenAILLM(model=model)
+        return OpenAILLM(model=model, timeout=timeout)
     if provider == "anthropic":
-        return AnthropicLLM(model=model)
+        return AnthropicLLM(model=model, timeout=timeout)
     if provider == "bedrock":
-        return BedrockLLM(model=model, region=region)
+        return BedrockLLM(model=model, region=region, timeout=timeout)
     if provider == "gemini":
-        return GeminiLLM(model=model)
+        return GeminiLLM(model=model, timeout=timeout)
     raise ValueError(f"Unknown LLM provider: {provider!r}")
+
+
+DEGRADED_ANSWER = "The assistant is temporarily unavailable. Please try again shortly."
+
+
+class ResilientLLM:
+    """Decorator over any LLM provider: retry with backoff, then a fallback model,
+    then a canned answer. The request never fails because a provider did; the trace
+    shows ``model="degraded"`` when every option was exhausted."""
+
+    def __init__(self, primary, fallback=None, retries: int = 1, backoff: float = 0.5) -> None:
+        self.primary = primary
+        self.fallback = fallback
+        self.retries = retries
+        self.backoff = backoff
+        self.name = primary.name
+        self.model = primary.model
+
+    def complete(self, system: str, user: str, temperature: float = 0.0) -> LLMResult:
+        for attempt in range(self.retries + 1):
+            try:
+                return self.primary.complete(system, user, temperature)
+            except Exception as exc:
+                logger.warning("llm call failed (attempt %d, %s): %r", attempt + 1, self.model, exc)
+                if attempt < self.retries:
+                    time.sleep(self.backoff * 2**attempt)
+        if self.fallback is not None:
+            try:
+                return self.fallback.complete(system, user, temperature)
+            except Exception as exc:
+                logger.warning("fallback llm failed (%s): %r", self.fallback.model, exc)
+        return LLMResult(text=DEGRADED_ANSWER, model="degraded")

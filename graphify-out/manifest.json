@@ -1,0 +1,302 @@
+{
+  "deploy/lambda_handler.py": {
+    "mtime": 1789479333.3128982,
+    "seen": 1790612681.482406,
+    "ast_hash": "bf4df33ce683ad50b2b09a649416bd62",
+    "semantic_hash": "bf4df33ce683ad50b2b09a649416bd62"
+  },
+  "evals/run_eval.py": {
+    "mtime": 1788269904.1719322,
+    "seen": 1790612681.482406,
+    "ast_hash": "6517613520756d3978f86ace05fd6f7d",
+    "semantic_hash": "6517613520756d3978f86ace05fd6f7d"
+  },
+  "pyproject.toml": {
+    "mtime": 1789479331.681125,
+    "seen": 1790612681.482406,
+    "ast_hash": "64bfd3e181b31a2b24325a5238f778a1",
+    "semantic_hash": "64bfd3e181b31a2b24325a5238f778a1"
+  },
+  "src/gaprag/__init__.py": {
+    "mtime": 1788270672.5669165,
+    "seen": 1790612681.482406,
+    "ast_hash": "3a6675f3b3c2c9aa1aa2f30cbfa107ab",
+    "semantic_hash": "3a6675f3b3c2c9aa1aa2f30cbfa107ab"
+  },
+  "src/gaprag/api.py": {
+    "mtime": 1788270678.6448386,
+    "seen": 1790612681.482406,
+    "ast_hash": "485cfd5595774040eff0b01a3ad22f14",
+    "semantic_hash": "485cfd5595774040eff0b01a3ad22f14"
+  },
+  "src/gaprag/chunking.py": {
+    "mtime": 1788265916.597926,
+    "seen": 1790612681.482406,
+    "ast_hash": "3de7337771aad20a32ed2c534b01c355",
+    "semantic_hash": "3de7337771aad20a32ed2c534b01c355"
+  },
+  "src/gaprag/cli.py": {
+    "mtime": 1789075037.540443,
+    "seen": 1790612681.482406,
+    "ast_hash": "cbd1d22a5ab683d7b2e6fb3268864df0",
+    "semantic_hash": "cbd1d22a5ab683d7b2e6fb3268864df0"
+  },
+  "src/gaprag/config.py": {
+    "mtime": 1788270108.0219226,
+    "seen": 1790612681.482406,
+    "ast_hash": "712cabc6cbcf2fe5b1307108a3ebdb7e",
+    "semantic_hash": "712cabc6cbcf2fe5b1307108a3ebdb7e"
+  },
+  "src/gaprag/graph.py": {
+    "mtime": 1789075104.644268,
+    "seen": 1790612681.482406,
+    "ast_hash": "f8d3ab3dad96fc56ffe457ed2964639b",
+    "semantic_hash": "f8d3ab3dad96fc56ffe457ed2964639b"
+  },
+  "src/gaprag/ingest.py": {
+    "mtime": 1788269889.6334805,
+    "seen": 1790612681.482406,
+    "ast_hash": "816c81667b45bc7e29d9999f29d138bf",
+    "semantic_hash": "816c81667b45bc7e29d9999f29d138bf"
+  },
+  "src/gaprag/langchain_retriever.py": {
+    "mtime": 1788270676.263008,
+    "seen": 1790612681.482406,
+    "ast_hash": "68c19cf4fd7d9c1622cd0e4e17766714",
+    "semantic_hash": "68c19cf4fd7d9c1622cd0e4e17766714"
+  },
+  "src/gaprag/mcp_server.py": {
+    "mtime": 1788901510.0966537,
+    "seen": 1790612681.482406,
+    "ast_hash": "09c8708922fba08affd0ee1f0dd34fdf",
+    "semantic_hash": "09c8708922fba08affd0ee1f0dd34fdf"
+  },
+  "src/gaprag/observability.py": {
+    "mtime": 1788901133.6231856,
+    "seen": 1790612681.482406,
+    "ast_hash": "592b127ceaa7c8df90e72e4dac8332da",
+    "semantic_hash": "592b127ceaa7c8df90e72e4dac8332da"
+  },
+  "src/gaprag/providers/__init__.py": {
+    "mtime": 1788901272.684747,
+    "seen": 1790612681.482406,
+    "ast_hash": "e018517a99cdcd9b883b90c52dcad55c",
+    "semantic_hash": "e018517a99cdcd9b883b90c52dcad55c"
+  },
+  "src/gaprag/providers/base.py": {
+    "mtime": 1788265886.404589,
+    "seen": 1790612681.482406,
+    "ast_hash": "12495b005384826955fd6072aa3d530e",
+    "semantic_hash": "12495b005384826955fd6072aa3d530e"
+  },
+  "src/gaprag/providers/embeddings.py": {
+    "mtime": 1788901227.879827,
+    "seen": 1790612681.482406,
+    "ast_hash": "ffa06f899bd232720b8ca00e39209b68",
+    "semantic_hash": "ffa06f899bd232720b8ca00e39209b68"
+  },
+  "src/gaprag/providers/llm.py": {
+    "mtime": 1788901200.576727,
+    "seen": 1790612681.482406,
+    "ast_hash": "a2693e2ab89f4d9ea960389c7796dd5b",
+    "semantic_hash": "a2693e2ab89f4d9ea960389c7796dd5b"
+  },
+  "src/gaprag/rag.py": {
+    "mtime": 1788269890.4846416,
+    "seen": 1790612681.482406,
+    "ast_hash": "c36669372dd18f38de7aaef5c102f1d5",
+    "semantic_hash": "c36669372dd18f38de7aaef5c102f1d5"
+  },
+  "src/gaprag/retriever.py": {
+    "mtime": 1788262036.5968885,
+    "seen": 1790612681.482406,
+    "ast_hash": "6f2b002ce6db53587ff9aee7ff88d7be",
+    "semantic_hash": "6f2b002ce6db53587ff9aee7ff88d7be"
+  },
+  "src/gaprag/router.py": {
+    "mtime": 1788262037.3653688,
+    "seen": 1790612681.482406,
+    "ast_hash": "ca030b9ebbcc87628cfddb2eedd75af0",
+    "semantic_hash": "ca030b9ebbcc87628cfddb2eedd75af0"
+  },
+  "src/gaprag/store.py": {
+    "mtime": 1788265921.06916,
+    "seen": 1790612681.482406,
+    "ast_hash": "ea35f7a3db8eff3bcdfab898e62fd673",
+    "semantic_hash": "ea35f7a3db8eff3bcdfab898e62fd673"
+  },
+  "tests/conftest.py": {
+    "mtime": 1788263932.6680014,
+    "seen": 1790612681.482406,
+    "ast_hash": "d03387aee315303cde377155648e3a8a",
+    "semantic_hash": "d03387aee315303cde377155648e3a8a"
+  },
+  "tests/test_api.py": {
+    "mtime": 1788263936.215779,
+    "seen": 1790612681.482406,
+    "ast_hash": "f9f8be9e96188c25896d9bfa398ab54b",
+    "semantic_hash": "f9f8be9e96188c25896d9bfa398ab54b"
+  },
+  "tests/test_bedrock_provider.py": {
+    "mtime": 1788270060.045515,
+    "seen": 1790612681.482406,
+    "ast_hash": "b6b6422af14321984d084446cfe8317a",
+    "semantic_hash": "b6b6422af14321984d084446cfe8317a"
+  },
+  "tests/test_chunking.py": {
+    "mtime": 1788263933.5995407,
+    "seen": 1790612681.482406,
+    "ast_hash": "bf32aef8ebc78f1087925253169d5874",
+    "semantic_hash": "bf32aef8ebc78f1087925253169d5874"
+  },
+  "tests/test_gemini_provider.py": {
+    "mtime": 1788901362.9404771,
+    "seen": 1790612681.482406,
+    "ast_hash": "119f3cbc773dd3eeb19e24ecc929a853",
+    "semantic_hash": "119f3cbc773dd3eeb19e24ecc929a853"
+  },
+  "tests/test_langchain_backend.py": {
+    "mtime": 1788268230.636655,
+    "seen": 1790612681.482406,
+    "ast_hash": "5ad3bdd36ea618ac3a43df6fe072927c",
+    "semantic_hash": "5ad3bdd36ea618ac3a43df6fe072927c"
+  },
+  "tests/test_langgraph.py": {
+    "mtime": 1789075048.7816186,
+    "seen": 1790612681.482406,
+    "ast_hash": "39390eff2cd2222882b3055594f34b05",
+    "semantic_hash": "39390eff2cd2222882b3055594f34b05"
+  },
+  "tests/test_mcp_server.py": {
+    "mtime": 1788901364.2858596,
+    "seen": 1790612681.482406,
+    "ast_hash": "535c17e73d0fe9e79a1056bea9bc2e32",
+    "semantic_hash": "535c17e73d0fe9e79a1056bea9bc2e32"
+  },
+  "tests/test_observability.py": {
+    "mtime": 1788901364.9501977,
+    "seen": 1790612681.482406,
+    "ast_hash": "9ed49181b88a64e95ee3ecea75bfc1b3",
+    "semantic_hash": "9ed49181b88a64e95ee3ecea75bfc1b3"
+  },
+  "tests/test_rag.py": {
+    "mtime": 1788263935.6471684,
+    "seen": 1790612681.482406,
+    "ast_hash": "fb83164962641ac2b7247883f2a41787",
+    "semantic_hash": "fb83164962641ac2b7247883f2a41787"
+  },
+  "tests/test_retrieval.py": {
+    "mtime": 1788263934.3873093,
+    "seen": 1790612681.482406,
+    "ast_hash": "befcb7273004b9a078d6d44990ccb0ac",
+    "semantic_hash": "befcb7273004b9a078d6d44990ccb0ac"
+  },
+  "tests/test_router.py": {
+    "mtime": 1788263935.042858,
+    "seen": 1790612681.482406,
+    "ast_hash": "a5e11894fe85196ccfd45ba9a62ffc15",
+    "semantic_hash": "a5e11894fe85196ccfd45ba9a62ffc15"
+  },
+  "tests/test_serverless.py": {
+    "mtime": 1789487799.777493,
+    "seen": 1790612681.482406,
+    "ast_hash": "4ae188c788d893fc2f0b4797584cb2db",
+    "semantic_hash": "4ae188c788d893fc2f0b4797584cb2db"
+  },
+  ".github/workflows/ci.yml": {
+    "mtime": 1788265528.9082124,
+    "seen": 1790612681.482406,
+    "ast_hash": "be5def6c79c3c78dc4fa9ec94713fa12",
+    "semantic_hash": "be5def6c79c3c78dc4fa9ec94713fa12"
+  },
+  ".github/workflows/publish.yml": {
+    "mtime": 1788272715.094751,
+    "seen": 1790612681.482406,
+    "ast_hash": "8f91427837fe64a0c3cdcac0c00c2885",
+    "semantic_hash": "8f91427837fe64a0c3cdcac0c00c2885"
+  },
+  "README.md": {
+    "mtime": 1789487832.4763005,
+    "seen": 1790612681.482406,
+    "ast_hash": "abc5affca0f24a017f17fba9e496de45",
+    "semantic_hash": "abc5affca0f24a017f17fba9e496de45"
+  },
+  "data/corpus/agents-and-tool-use.md": {
+    "mtime": 1788261201.7674642,
+    "seen": 1790612681.482406,
+    "ast_hash": "cd6fb1197ab5a4ddc6167cff0719dd0a",
+    "semantic_hash": "cd6fb1197ab5a4ddc6167cff0719dd0a"
+  },
+  "data/corpus/chunking-strategies.md": {
+    "mtime": 1788261122.9105854,
+    "seen": 1790612681.482406,
+    "ast_hash": "7eb7f1f9f0a4e6205efeaf3c618aabb5",
+    "semantic_hash": "7eb7f1f9f0a4e6205efeaf3c618aabb5"
+  },
+  "data/corpus/embeddings-and-vector-search.md": {
+    "mtime": 1788261122.2204657,
+    "seen": 1790612681.482406,
+    "ast_hash": "cdf6171b89e11d2a9b12ecf329536aba",
+    "semantic_hash": "cdf6171b89e11d2a9b12ecf329536aba"
+  },
+  "data/corpus/evaluating-rag-systems.md": {
+    "mtime": 1788261123.5358448,
+    "seen": 1790612681.482406,
+    "ast_hash": "c4a44b8ed399cada0b4fdfbd83a44ef4",
+    "semantic_hash": "c4a44b8ed399cada0b4fdfbd83a44ef4"
+  },
+  "data/corpus/llm-observability.md": {
+    "mtime": 1788261200.6814015,
+    "seen": 1790612681.482406,
+    "ast_hash": "fb23f23c31d56af9e068c2bcb54189cc",
+    "semantic_hash": "fb23f23c31d56af9e068c2bcb54189cc"
+  },
+  "data/corpus/prompt-engineering-for-rag.md": {
+    "mtime": 1788261157.0596287,
+    "seen": 1790612681.482406,
+    "ast_hash": "a3bcfe696cd5cd789ded2d0832c569aa",
+    "semantic_hash": "a3bcfe696cd5cd789ded2d0832c569aa"
+  },
+  "data/corpus/rag-fundamentals.md": {
+    "mtime": 1788261121.4268267,
+    "seen": 1790612681.482406,
+    "ast_hash": "994d05f9c1998f4901d43014c4c72025",
+    "semantic_hash": "994d05f9c1998f4901d43014c4c72025"
+  },
+  "deploy/README.md": {
+    "mtime": 1789487798.3566294,
+    "seen": 1790612681.482406,
+    "ast_hash": "ab7c1854ae87dcdb31a874d3a19e2cd4",
+    "semantic_hash": "ab7c1854ae87dcdb31a874d3a19e2cd4"
+  },
+  "deploy/requirements.txt": {
+    "mtime": 1789479335.9950337,
+    "seen": 1790612681.482406,
+    "ast_hash": "efd6d6c402fe7d9134b1440462a93ccd",
+    "semantic_hash": "efd6d6c402fe7d9134b1440462a93ccd"
+  },
+  "deploy/template.yaml": {
+    "mtime": 1789479334.748269,
+    "seen": 1790612681.482406,
+    "ast_hash": "78ddcff771d03a595899783d792967ba",
+    "semantic_hash": "78ddcff771d03a595899783d792967ba"
+  },
+  "docker-compose.yml": {
+    "mtime": 1788265531.1964524,
+    "seen": 1790612681.482406,
+    "ast_hash": "f7494376322c5633714913f3f28c24b2",
+    "semantic_hash": "f7494376322c5633714913f3f28c24b2"
+  },
+  "evals/README.md": {
+    "mtime": 1788265531.8649542,
+    "seen": 1790612681.482406,
+    "ast_hash": "3130cfa558c06301cc433a13a436355b",
+    "semantic_hash": "3130cfa558c06301cc433a13a436355b"
+  },
+  "padrao-arquitetura-ia (1).md": {
+    "mtime": 1790020593.5500681,
+    "seen": 1790612681.482406,
+    "ast_hash": "f812bc7c6df4b695e2897e4873b42de4",
+    "semantic_hash": "f812bc7c6df4b695e2897e4873b42de4"
+  }
+}

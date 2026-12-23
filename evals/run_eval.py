@@ -30,6 +30,7 @@ sys.path.insert(0, str(REPO_ROOT / "src"))
 from gaprag.config import get_settings  # noqa: E402
 from gaprag.ingest import load_corpus  # noqa: E402
 from gaprag.providers import build_embedding_provider  # noqa: E402
+from gaprag.rag import build_retriever  # noqa: E402
 from gaprag.store import VectorStore  # noqa: E402
 
 DATASET = REPO_ROOT / "evals" / "dataset.jsonl"
@@ -45,12 +46,10 @@ def load_dataset() -> list[dict]:
     return rows
 
 
-def evaluate_retrieval(store: VectorStore, embedder, rows: list[dict], k: int) -> dict:
+def evaluate_retrieval(retriever, rows: list[dict], k: int) -> dict:
     hits, rrs, precisions, per_q = [], [], [], []
-    query_vecs = embedder.embed([r["question"] for r in rows])
-    for row, qvec in zip(rows, query_vecs, strict=True):
-        results = store.search(qvec, k=k)
-        sources = [chunk.source for chunk, _ in results]
+    for row in rows:
+        sources = [rc.chunk.source for rc in retriever.retrieve(row["question"], k=k)]
         relevant = row["relevant_source"]
         rank = next((i for i, s in enumerate(sources) if s == relevant), None)
         hit = rank is not None
@@ -82,7 +81,7 @@ retrieved, and an ANSWER, decide if every claim in the ANSWER is supported by th
 CONTEXT. Reply with a single JSON object: {"faithful": true|false, "reason": "..."}."""
 
 
-def evaluate_generation(rows: list[dict], k: int) -> dict | None:
+def evaluate_generation(retriever, rows: list[dict], k: int) -> dict | None:
     """Optional: generate answers and LLM-judge their faithfulness. Needs a real LLM."""
     if os.getenv("GAPRAG_EVAL_GENERATION", "0") != "1":
         return None
@@ -91,23 +90,15 @@ def evaluate_generation(rows: list[dict], k: int) -> dict | None:
 
     from gaprag.providers import build_llm_provider
     from gaprag.rag import RAGPipeline
-    from gaprag.retriever import Retriever
 
     settings = get_settings()
-    embedder = build_embedding_provider(
-        settings.embedding_provider, settings.embedding_model, region=settings.aws_region
-    )
-    chunks = load_corpus(
-        settings.corpus_dir, chunk_size=settings.chunk_size, chunk_overlap=settings.chunk_overlap
-    )
-    store = VectorStore(embedder.embed([c.embedding_text for c in chunks]), chunks, embedder.model)
     llm = build_llm_provider(
         settings.llm_provider,
         settings.llm_model,
         ollama_base_url=settings.ollama_base_url,
         region=settings.aws_region,
     )
-    pipeline = RAGPipeline(Retriever(store, embedder), llm, top_k=k)
+    pipeline = RAGPipeline(retriever, llm, top_k=k)
 
     faithfuls = []
     for row in rows:
@@ -133,6 +124,7 @@ def write_reports(report: dict) -> None:
         f"- Embedding provider: `{report['embedding_provider']}` "
         f"(model `{report['embedding_model']}`)",
         f"- Index backend: `{report['index_backend']}`",
+        f"- Hybrid search: `{report['hybrid_search']}`, re-ranker: `{report['reranker_model']}`",
         f"- Questions: {r['n']}, k = {r['k']}",
         "",
         "## Retrieval",
@@ -160,21 +152,25 @@ def main() -> int:
         settings.corpus_dir, chunk_size=settings.chunk_size, chunk_overlap=settings.chunk_overlap
     )
     store = VectorStore(embedder.embed([c.embedding_text for c in chunks]), chunks, embedder.model)
+    retriever = build_retriever(settings, store, embedder)
 
-    retrieval = evaluate_retrieval(store, embedder, rows, k=settings.top_k)
-    generation = evaluate_generation(rows, k=settings.top_k)
+    retrieval = evaluate_retrieval(retriever, rows, k=settings.top_k)
+    generation = evaluate_generation(retriever, rows, k=settings.top_k)
 
     report = {
         "embedding_provider": settings.embedding_provider,
         "embedding_model": embedder.model,
         "index_backend": store.backend,
+        "hybrid_search": settings.hybrid_search,
+        "reranker_model": settings.reranker_model or None,
         "retrieval": retrieval,
         "generation": generation,
     }
     write_reports(report)
 
     print("=" * 60)
-    print(f"Retrieval eval  |  embeddings: {settings.embedding_provider} ({store.backend})")
+    print(f"Retrieval eval  |  embeddings: {settings.embedding_provider} ({store.backend})"
+          f"  hybrid={settings.hybrid_search}  reranker={settings.reranker_model or '-'}")
     print(f"  questions      : {retrieval['n']}  (k={retrieval['k']})")
     print(f"  hit_rate@{retrieval['k']}    : {retrieval['hit_rate']:.3f}")
     print(f"  mrr@{retrieval['k']}         : {retrieval['mrr']:.3f}")

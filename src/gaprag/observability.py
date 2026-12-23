@@ -10,11 +10,13 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import sys
 import time
 import uuid
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
+from functools import lru_cache
 
 logger = logging.getLogger("gaprag")
 
@@ -71,28 +73,37 @@ class RequestTrace:
 
     query: str
     request_id: str = field(default_factory=lambda: uuid.uuid4().hex[:12])
+    session_id: str = ""
     route: str = "retrieve"
+    route_reason: str = ""
     retrieved_ids: list[str] = field(default_factory=list)
+    router_ms: float = 0.0
     retrieval_ms: float = 0.0
     generation_ms: float = 0.0
     prompt_tokens: int = 0
     completion_tokens: int = 0
     model: str = ""
     embedding_model: str = ""
+    prompt_version: str = ""
+    guardrails: list[str] = field(default_factory=list)  # violations / flags raised
+    answer: str = ""
     cost_usd: float = 0.0
 
     @property
     def total_ms(self) -> float:
-        return round(self.retrieval_ms + self.generation_ms, 2)
+        return round(self.router_ms + self.retrieval_ms + self.generation_ms, 2)
 
     @property
     def total_tokens(self) -> int:
         return self.prompt_tokens + self.completion_tokens
 
-    def finalize(self) -> RequestTrace:
-        """Compute the estimated cost from the recorded token usage."""
-        self.cost_usd = estimate_cost_usd(self.model, self.prompt_tokens, self.completion_tokens)
-        return self
+    def record(self, model: str, prompt_tokens: int, completion_tokens: int) -> None:
+        """Add one LLM call's usage, priced at that call's own model."""
+        self.prompt_tokens += prompt_tokens
+        self.completion_tokens += completion_tokens
+        self.cost_usd = round(
+            self.cost_usd + estimate_cost_usd(model, prompt_tokens, completion_tokens), 6
+        )
 
     def to_dict(self) -> dict:
         d = asdict(self)
@@ -106,17 +117,19 @@ class RequestTrace:
         _emit_langfuse(self)
 
 
+@lru_cache
+def _langfuse_client():
+    from langfuse import Langfuse  # type: ignore
+
+    return Langfuse()  # batches and flushes in a background thread
+
+
 def _emit_langfuse(trace: RequestTrace) -> None:
     """Best-effort Langfuse export. No-op if the extra or keys are missing."""
     try:
-        import os
-
         if not os.getenv("LANGFUSE_PUBLIC_KEY"):
             return
-        from langfuse import Langfuse  # type: ignore
-
-        client = Langfuse()
-        client.trace(
+        _langfuse_client().trace(
             name="rag_request",
             input=trace.query,
             metadata=trace.to_dict(),
