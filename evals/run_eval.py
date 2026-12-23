@@ -33,7 +33,7 @@ from gaprag.providers import build_embedding_provider  # noqa: E402
 from gaprag.rag import build_retriever  # noqa: E402
 from gaprag.store import VectorStore  # noqa: E402
 
-DATASET = REPO_ROOT / "evals" / "dataset.jsonl"
+DATASET = REPO_ROOT / "evals" / os.getenv("GAPRAG_EVAL_DATASET", "dataset.jsonl")
 REPORTS = REPO_ROOT / "evals" / "reports"
 
 
@@ -116,7 +116,9 @@ def evaluate_generation(retriever, rows: list[dict], k: int) -> dict | None:
 
 def write_reports(report: dict) -> None:
     REPORTS.mkdir(parents=True, exist_ok=True)
-    (REPORTS / "latest.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    # Default set keeps the "latest" name; a custom GAPRAG_EVAL_DATASET writes under its own stem.
+    name = "latest" if DATASET.name == "dataset.jsonl" else DATASET.stem
+    (REPORTS / f"{name}.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     r = report["retrieval"]
     lines = [
         "# Evaluation report",
@@ -139,7 +141,7 @@ def write_reports(report: dict) -> None:
         g = report["generation"]
         lines += ["", "## Generation", "", "| Metric | Value |", "|---|---|",
                   f"| Faithfulness | {g['faithfulness']:.3f} |"]
-    (REPORTS / "latest.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (REPORTS / f"{name}.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def main() -> int:

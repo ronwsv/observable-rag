@@ -131,11 +131,17 @@ RAG is two systems, so it is measured in two places. See [`evals/`](evals/README
 | `sentence_transformers` (bge-small), dense only | 1.000 | 0.971 | 0.603 |
 | `sentence_transformers` + cross-encoder re-rank | 1.000 | **1.000** | 0.603 |
 
-> **Honest note:** the evaluation questions are authored alongside the corpus, so they share
+> **Honest note:** the questions above are authored alongside the corpus, so they share
 > vocabulary with it and the lexical baseline already scores highly. The point of this module
 > is the *harness and methodology* — labeled data, versioned questions, metrics, and a CI gate.
-> The natural next steps are paraphrased/adversarial questions and a semantic backend, which
-> is exactly what the pluggable design is built for.
+>
+> To stress that, [`evals/adversarial.jsonl`](evals/adversarial.jsonl) asks the same facts in
+> paraphrased, jargon-free language (low keyword overlap on purpose). The result is instructive
+> and *not* the tidy "semantic wins" story: dense-only MRR drops from ~0.96 to ~0.75 for both
+> backends, and a *small* semantic model does not reliably beat the lexical baseline on hit rate.
+> What recovers recall is **hybrid search** (dense + BM25, RRF), which restores hit_rate@4 to
+> 1.000 — exactly the pluggable design the project is built for. See
+> [`evals/README.md`](evals/README.md#adversarial-set).
 
 **Answer faithfulness** (optional, needs a real LLM):
 
