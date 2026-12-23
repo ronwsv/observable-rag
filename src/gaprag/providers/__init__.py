@@ -16,6 +16,7 @@ from .llm import (
     MockLLM,
     OllamaLLM,
     OpenAILLM,
+    ResilientLLM,
     build_llm_provider,
 )
 
@@ -36,5 +37,6 @@ __all__ = [
     "AnthropicLLM",
     "BedrockLLM",
     "GeminiLLM",
+    "ResilientLLM",
     "build_llm_provider",
 ]

@@ -1,79 +1,134 @@
-"""LangGraph orchestration of the agentic RAG flow.
+"""LangGraph orchestration — the core of the application.
 
-The same route -> retrieve -> generate logic as :mod:`gaprag.rag`, expressed as an
-explicit LangGraph state machine: a ``route`` node decides the path, a conditional
-edge sends the query either through ``retrieve`` (then ``generate``) or straight to
-``generate``. This is the graph-of-nodes model LangGraph formalizes for more complex,
-multi-step and multi-agent flows — here kept small and readable on purpose.
+The orchestrator controls the flow; the LLM only reasons where a node asks it to::
 
-Reuses the existing retriever, router and LLM unchanged, so it is a drop-in
-orchestrator, not a rewrite. Needs the ``[langgraph]`` extra.
+    START → input_guard ─(blocked)──────────────────────────────→ END
+                 └─→ route ─(direct)───────────→ generate ───────→ END
+                        └─(retrieve)→ retrieve → generate → output_guard → END
+
+Each node has a single responsibility and returns a partial state update. The
+per-request :class:`~gaprag.observability.RequestTrace` travels in the state, and
+every node records its own step (latency, tokens, guardrail flags) on it.
 """
 
 from __future__ import annotations
 
 from typing import TypedDict
 
+from langgraph.graph import END, START, StateGraph
+
+from .guardrails import BLOCKED_ANSWER, check_input, check_output
+from .observability import RequestTrace, timer
+from .prompts import ANSWER_SYSTEM, DIRECT_SYSTEM
 from .providers import LLMProvider
-from .rag import ANSWER_SYSTEM, DIRECT_SYSTEM
-from .retriever import Retriever
+from .retriever import RetrievedChunk, Retriever
 from .router import Router
 
 
 class RagState(TypedDict, total=False):
-    """State threaded through the graph; each node returns a partial update."""
+    """Conversation/journey state threaded through the graph."""
 
     query: str
-    route: str
-    context: str
-    citations: list[dict]
+    history: list[dict]  # prior turns from the ConversationRepository
+    top_k: int
+    trace: RequestTrace
+    route: str  # "blocked" | "retrieve" | "direct"
+    retrieved: list[RetrievedChunk]
     answer: str
 
 
+def _format_history(history: list[dict]) -> str:
+    if not history:
+        return ""
+    lines = [f"{turn['role'].capitalize()}: {turn['content']}" for turn in history]
+    return "Conversation so far:\n" + "\n".join(lines) + "\n\n"
+
+
+def _retrieval_query(state: RagState) -> str:
+    # ponytail: a follow-up ("and its cost?") is searched together with the previous
+    # user question; swap for an LLM condense-question step if topic switches hurt recall.
+    previous = [t["content"] for t in state.get("history", []) if t["role"] == "user"]
+    return f"{previous[-1]} {state['query']}" if previous else state["query"]
+
+
 def build_rag_graph(
-    retriever: Retriever, llm: LLMProvider, router: Router | None = None, top_k: int = 4
+    retriever: Retriever,
+    llm: LLMProvider,
+    router: Router | None = None,
+    small_llm: LLMProvider | None = None,
 ):
-    """Build and compile the LangGraph agent for the RAG flow."""
-    try:
-        from langgraph.graph import END, START, StateGraph
-    except ImportError as exc:  # pragma: no cover - optional dependency
-        raise ImportError('LangGraph missing. Install: pip install -e ".[langgraph]"') from exc
+    """Build and compile the RAG agent. ``small_llm`` answers the ``direct`` route."""
+    small_llm = small_llm or llm
+    router = router or Router(small_llm)
 
-    router = router or Router(llm)
+    def input_guard(state: RagState) -> dict:
+        violation = check_input(state["query"])
+        if violation is None:
+            return {"route": "pending"}
+        state["trace"].guardrails.append(violation)
+        return {"route": "blocked", "answer": BLOCKED_ANSWER}
 
-    def route_node(state: RagState) -> dict:
-        return {"route": router.route(state["query"]).action}
+    def route(state: RagState) -> dict:
+        trace = state["trace"]
+        with timer() as elapsed:
+            decision = router.route(state["query"])
+        trace.router_ms, trace.route_reason = elapsed(), decision.reason
+        if decision.usage:
+            u = decision.usage
+            trace.record(u.model or trace.model, u.prompt_tokens, u.completion_tokens)
+        return {"route": decision.action}
 
-    def retrieve_node(state: RagState) -> dict:
-        retrieved = retriever.retrieve(state["query"], k=top_k)
-        context = "\n\n".join(
-            f"[{rc.chunk.id}] ({rc.chunk.heading})\n{rc.chunk.text}" for rc in retrieved
-        )
-        citations = [
-            {"chunk_id": rc.chunk.id, "source": rc.chunk.source, "score": rc.score}
-            for rc in retrieved
-        ]
-        return {"context": context, "citations": citations}
+    def retrieve(state: RagState) -> dict:
+        trace = state["trace"]
+        with timer() as elapsed:
+            retrieved = retriever.retrieve(_retrieval_query(state), k=state.get("top_k", 4))
+        trace.retrieval_ms = elapsed()
+        trace.retrieved_ids = [rc.chunk.id for rc in retrieved]
+        return {"retrieved": retrieved}
 
-    def generate_node(state: RagState) -> dict:
-        if state.get("route") == "retrieve":
-            user = f"Context:\n{state.get('context', '')}\n\nQuestion: {state['query']}"
-            result = llm.complete(ANSWER_SYSTEM, user)
+    def generate(state: RagState) -> dict:
+        trace = state["trace"]
+        history = _format_history(state.get("history", []))
+        if state["route"] == "retrieve":
+            context = "\n\n".join(
+                f"[{rc.chunk.id}] ({rc.chunk.heading})\n{rc.chunk.text}"
+                for rc in state.get("retrieved", [])
+            )
+            model, system = llm, ANSWER_SYSTEM
+            user = f"{history}Context:\n{context}\n\nQuestion: {state['query']}"
         else:
-            result = llm.complete(DIRECT_SYSTEM, state["query"])
+            model, system, user = small_llm, DIRECT_SYSTEM, history + state["query"]
+        with timer() as elapsed:
+            result = model.complete(system, user, temperature=0.0)
+        trace.generation_ms = elapsed()
+        trace.model = result.model or trace.model
+        trace.record(trace.model, result.prompt_tokens, result.completion_tokens)
         return {"answer": result.text}
 
-    def route_condition(state: RagState) -> str:
-        return "retrieve" if state.get("route") == "retrieve" else "generate"
+    def output_guard(state: RagState) -> dict:
+        answer, flags = check_output(state["answer"], state["trace"].retrieved_ids)
+        state["trace"].guardrails.extend(flags)
+        return {"answer": answer}
 
     builder = StateGraph(RagState)
-    builder.add_node("route", route_node)
-    builder.add_node("retrieve", retrieve_node)
-    builder.add_node("generate", generate_node)
-    builder.add_edge(START, "route")
+    for name, node in [
+        ("input_guard", input_guard),
+        ("route", route),
+        ("retrieve", retrieve),
+        ("generate", generate),
+        ("output_guard", output_guard),
+    ]:
+        builder.add_node(name, node)
+    builder.add_edge(START, "input_guard")
     builder.add_conditional_edges(
-        "route", route_condition, {"retrieve": "retrieve", "generate": "generate"}
+        "input_guard", lambda s: END if s["route"] == "blocked" else "route"
+    )
+    builder.add_conditional_edges(
+        "route", lambda s: "retrieve" if s["route"] == "retrieve" else "generate"
     )
     builder.add_edge("retrieve", "generate")
-    builder.add_edge("generate", END)
+    builder.add_conditional_edges(
+        "generate", lambda s: "output_guard" if s["route"] == "retrieve" else END
+    )
+    builder.add_edge("output_guard", END)
     return builder.compile()
