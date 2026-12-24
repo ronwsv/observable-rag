@@ -88,7 +88,7 @@ def evaluate_generation(retriever, rows: list[dict], k: int) -> dict | None:
     import json as _json
     import re
 
-    from gaprag.providers import build_llm_provider
+    from gaprag.providers import ResilientLLM, build_llm_provider
     from gaprag.rag import RAGPipeline
 
     settings = get_settings()
@@ -98,6 +98,9 @@ def evaluate_generation(retriever, rows: list[dict], k: int) -> dict | None:
         ollama_base_url=settings.ollama_base_url,
         region=settings.aws_region,
     )
+    # A 34-call eval against a rate-limited hosted judge hits 429s; ride through
+    # transient errors with backoff instead of aborting the whole run.
+    llm = ResilientLLM(llm, retries=6, backoff=2.0)
     pipeline = RAGPipeline(retriever, llm, top_k=k)
 
     faithfuls = []
